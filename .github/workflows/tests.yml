@@ -1,0 +1,60 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  build-and-test:
+    # Using 8-core runner for faster builds (requires GitHub Team/Enterprise)
+    runs-on: ubuntu-latest-8-cores
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            g++ \
+            make \
+            autoconf \
+            libtool \
+            libreadline-dev \
+            libsnappy-dev \
+            pkg-config \
+            subversion \
+            unzip \
+            tar \
+            cmake \
+            wget \
+            git
+
+      - name: Cache external libraries
+        uses: actions/cache@v4
+        id: cache-ext
+        with:
+          path: ext
+          key: ${{ runner.os }}-ext-v1
+
+      - name: Install external libraries
+        if: steps.cache-ext.outputs.cache-hit != 'true'
+        run: ./install-ext
+
+      - name: Set library path
+        run: |
+          echo "LD_LIBRARY_PATH=${{ github.workspace }}/ext/zeromq/src/.libs:${{ github.workspace }}/ext/protobuf/src/.libs:${{ github.workspace }}/ext/glog/.libs:${{ github.workspace }}/ext/gflags/.libs" >> $GITHUB_ENV
+
+      - name: Build
+        run: |
+          cd src
+          make -j$(nproc)
+
+      - name: Run tests
+        run: |
+          cd src
+          make test
